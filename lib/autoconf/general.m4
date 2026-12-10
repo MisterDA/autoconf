@@ -2911,19 +2911,29 @@ AU_DEFUN([AC_TRY_COMPILE],
 ## --------------------- ##
 
 
+# _AC_LINK_TEST([STEM = conftest])
+# --------------------------------
+# A shell command that runs and logs $ac_link, and succeeds if this
+# produced the executable conftest$ac_exeext without complaint.
+# STEM is the stem of the files where stderr is saved, as in
+# _AC_RUN_LOG_STDERR.
+m4_define([_AC_LINK_TEST],
+[_AC_DO_STDERR($ac_link, [$1]) && {
+	 test -z "$ac_[]_AC_LANG_ABBREV[]_werror_flag" ||
+	 test ! -s m4_default([$1], [conftest]).err
+       } && test -s conftest$ac_exeext && {
+	 test "$cross_compiling" = yes ||
+	 AS_TEST_X([conftest$ac_exeext])
+       }])
+
+
 # _AC_LINK_IFELSE_BODY
 # --------------------
 # Shell function body for _AC_LINK_IFELSE.
 m4_define([_AC_LINK_IFELSE_BODY],
 [  AS_LINENO_PUSH([$[]1])
   rm -f conftest.$ac_objext conftest.beam conftest$ac_exeext
-  AS_IF([_AC_DO_STDERR($ac_link) && {
-	 test -z "$ac_[]_AC_LANG_ABBREV[]_werror_flag" ||
-	 test ! -s conftest.err
-       } && test -s conftest$ac_exeext && {
-	 test "$cross_compiling" = yes ||
-	 AS_TEST_X([conftest$ac_exeext])
-       }],
+  AS_IF([_AC_LINK_TEST],
       [ac_retval=0],
       [_AC_MSG_LOG_CONFTEST
 	ac_retval=1])
