@@ -2592,24 +2592,25 @@ AC_DEFUN([_AC_RUN_LOG],
   test $ac_status = 0; }])
 
 
-# _AC_RUN_LOG_STDERR(COMMAND, LOG-COMMANDS)
-# -----------------------------------------
-# Run COMMAND, save its stderr into conftest.err, save the exit status
-# in ac_status, and log it.  Don't forget to clean up conftest.err after
+# _AC_RUN_LOG_STDERR(COMMAND, LOG-COMMANDS, [STEM = conftest])
+# ------------------------------------------------------------
+# Run COMMAND, save its stderr into STEM.err, save the exit status
+# in ac_status, and log it.  Don't forget to clean up STEM.err after
 # use.
 # Note that when tracing, most shells will leave the traces in stderr
 # starting with "+": that's what this macro tries to address.
 # The return code is 0 if COMMAND succeeded, so that it can be used directly
 # in AS_IF constructs.
 AC_DEFUN([_AC_RUN_LOG_STDERR],
+[m4_pushdef([_AC_stem], m4_default([$3], [conftest]))]dnl
 [{ { $2; } >&AS_MESSAGE_LOG_FD
-  ($1) 2>conftest.err
+  ($1) 2>_AC_stem.err
   ac_status=$?
-  if test -s conftest.err; then
-    grep -v '^ *+' conftest.err >conftest.er1
-    cat conftest.er1 >&AS_MESSAGE_LOG_FD
-    mv -f conftest.er1 conftest.err
-  fi
+  if test -s _AC_stem.err; then
+    grep -v '^ *+' _AC_stem.err >_AC_stem.er1
+    cat _AC_stem.er1 >&AS_MESSAGE_LOG_FD
+    mv -f _AC_stem.er1 _AC_stem.err
+  fi[]m4_popdef([_AC_stem])
   _AS_ECHO_LOG([\$? = $ac_status])
   test $ac_status = 0; }])
 
@@ -2668,12 +2669,12 @@ AC_DEFUN([_AC_DO],
 	     [_AC_DO_ECHO([$1])])])
 
 
-# _AC_DO_STDERR(COMMAND)
-# ----------------------
+# _AC_DO_STDERR(COMMAND, [STEM = conftest])
+# ----------------------------------------
 # Like _AC_RUN_LOG_STDERR, but eval (instead of running) COMMAND.
 AC_DEFUN([_AC_DO_STDERR],
 [_AC_RUN_LOG_STDERR([eval "$1"],
-		    [_AC_DO_ECHO([$1])])])
+		    [_AC_DO_ECHO([$1])], [$2])])
 
 
 # _AC_DO_VAR(VARIABLE)
