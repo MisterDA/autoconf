@@ -249,6 +249,26 @@ AC_DEFUN([AC_CHECK_HEADERS_ONCE],
   [m4_map_args_w(m4_validate_w([$1]), [_AC_CHECK_HEADER_ONCE(], [)])])
 
 
+# _AC_HEADERS_FOREACH(LANG, BODY)
+# -------------------------------
+# Run BODY for each header registered for LANG by AC_CHECK_HEADERS_ONCE,
+# with its name in ac_header, its name as a shell variable suffix in
+# ac_cache, and the name of its HAVE_ macro in ac_item.
+m4_define([_AC_HEADERS_FOREACH],
+[ac_header= ac_cache=
+for ac_item in $ac_header_$1_list
+do
+  if test $ac_cache; then
+    $2
+    ac_header= ac_cache=
+  elif test $ac_header; then
+    ac_cache=$ac_item
+  else
+    ac_header=$ac_item
+  fi
+done])
+
+
 # _AC_HEADERS_EXPANSION(LANG)
 # ---------------------------
 # One-shot code per language LANG for checking all headers registered by
@@ -258,22 +278,12 @@ AC_DEFUN([AC_CHECK_HEADERS_ONCE],
 # where we don't want to trigger normal AS_VAR_PUSHDEF shell code.
 m4_define([_AC_HEADERS_EXPANSION],
 [m4_ifndef([$0($1)], [m4_define([$0($1)])m4_divert_text([DEFAULTS],
-[ac_header_$1_list=])ac_header= ac_cache=
-for ac_item in $ac_header_$1_list
-do
-  if test $ac_cache; then
-    _AC_CHECK_HEADER_COMPILE_FN()ac_fn_$1_check_header_compile "$LINENO" ]dnl
+[ac_header_$1_list=])_AC_HEADERS_FOREACH([$1],
+  [_AC_CHECK_HEADER_COMPILE_FN()ac_fn_$1_check_header_compile "$LINENO" ]dnl
 [$ac_header ac_cv_header_$ac_cache "$ac_includes_default"
     if eval test \"x\$ac_cv_header_$ac_cache\" = xyes; then
       printf '%s\n' "[#]define $ac_item 1" >> confdefs.h
-    fi
-    ac_header= ac_cache=
-  elif test $ac_header; then
-    ac_cache=$ac_item
-  else
-    ac_header=$ac_item
-  fi
-done])])
+    fi])])])
 
 
 
