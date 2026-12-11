@@ -5841,6 +5841,29 @@ This is a once-only variant of @code{AC_CHECK_FUNCS}.  It generates the
 checking code at most once, so that @command{configure} is smaller and
 faster; but the checks cannot be conditionalized and are always done once,
 early during the @command{configure} run.
+
+@evindex CONFIG_JOBS
+If the environment variable @env{CONFIG_JOBS} is a number greater than 1
+when @command{configure} runs, the functions whose result is not cached
+are checked by @samp{$@{MAKE-make@} -j$CONFIG_JOBS}, which can make
+@command{configure} noticeably faster on a multiprocessor.  The results
+and the output of @command{configure} are the same as when the
+functions are checked one after another, and @file{config.log} records
+the same checks in the same order.  The test programs differ, though: a
+serial check sees in @file{confdefs.h} the @code{HAVE_@var{function}}
+definitions of the functions checked before it, whereas the parallel
+checks all see @file{confdefs.h} as it was before any of them.  This
+shows in the failed programs that @file{config.log} lists and in the
+line numbers of compiler messages.  The names of temporary files and
+the line numbers of @command{configure} differ too.  This feature is
+experimental: some compilers might not support being run concurrently
+in the same directory, and a check that fails for that reason reports
+the function as missing.
+
+@env{CONFIG_JOBS} unset, empty or 1 checks the functions one after
+another, and so does a value that is not a positive integer.  The
+functions are also checked one after another on file systems without
+long file names.
 @end defmac
 
 @sp 1

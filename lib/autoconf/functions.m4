@@ -140,23 +140,44 @@ m4_define([_AC_CHECK_FUNC_ONCE],
 # Add each whitespace-separated name in FUNCTION to the list of functions
 # to check once.
 AC_DEFUN([AC_CHECK_FUNCS_ONCE],
+[AC_REQUIRE([_AC_JOBS_INIT])]dnl
 [m4_map_args_w(m4_validate_w([$1]), [_AC_CHECK_FUNC_ONCE(], [)])])
 
 # _AC_FUNCS_FOREACH(LANG, BODY)
 # -----------------------------
 # Run BODY for each function registered for LANG by AC_CHECK_FUNCS_ONCE,
-# with its name in ac_func, and the name of its HAVE_ macro in ac_item.
+# with its name in ac_func, the name of its HAVE_ macro in ac_item, and
+# its position in the list in ac_n.
 m4_define([_AC_FUNCS_FOREACH],
-[ac_func=
+[ac_func= ac_n=0
 for ac_item in $ac_func_$1_list
 do
   if test $ac_func; then
+    AS_VAR_ARITH([ac_n], [$ac_n + 1])
     $2
     ac_func=
   else
     ac_func=$ac_item
   fi
 done])
+
+
+# _AC_CHECK_FUNC_JOB
+# ------------------
+# The job of _AC_FUNCS_EXPANSION: link test the function in ac_func,
+# whose position in the list is in ac_n.  The file names of the job
+# have the position rather than the name, as on a case-insensitive file
+# system, those of _exit and _Exit would be the same.
+m4_define([_AC_CHECK_FUNC_JOB],
+[# Keep the source suffix last, compilers infer the language from it.
+ac_ext=f-$ac_n.$ac_ext
+ac_exeext=.f-$ac_n$ac_exeext
+AC_LANG_CONFTEST([AC_LANG_FUNC_LINK_TRY([$ac_func])])
+_AC_JOB_CHECK([fn-$ac_n], [for $ac_func], [ac_cv_func_$ac_func],
+  [_AC_LINK_TEST([conftest.f-$ac_n])])
+rm -rf conftest.$ac_ext conftest$ac_exeext conftest$ac_exeext.dSYM \
+  conftest.f-$ac_n.$ac_objext conftest.f-$ac_n.err
+])
 
 
 # _AC_FUNCS_EXPANSION(LANG)
@@ -166,14 +187,24 @@ done])
 # portions of AC_CHECK_FUNC, because although we operate on shell
 # variables, we know they represent literals at that point in time,
 # where we don't want to trigger normal AS_VAR_PUSHDEF shell code.
+#
+# The functions whose result is not cached are checked in parallel if
+# _AC_JOBS_INIT allows it, and then reported in turn.  The others are
+# checked here.
 m4_define([_AC_FUNCS_EXPANSION],
 [m4_ifndef([$0($1)], [m4_define([$0($1)])m4_divert_text([DEFAULTS],
-[ac_func_$1_list=])_AC_FUNCS_FOREACH([$1],
-  [_AC_CHECK_FUNC_FN()ac_fn_$1_check_func "$LINENO" ]dnl
-[$ac_func ac_cv_func_$ac_func
+[ac_func_$1_list=])_AC_JOBS_RUN([_AC_CHECK_FUNC_JOB],
+  [_AC_FUNCS_FOREACH([$1],
+      [AS_VAR_SET_IF([ac_cv_func_$ac_func], [],
+	[_AC_JOBS_RULE([fn-$ac_n], [ac_func=$ac_func ac_n=$ac_n])])])])
+_AC_FUNCS_FOREACH([$1],
+  [_AC_JOBS_REPORT([fn-$ac_n], [for $ac_func], [ac_cv_func_$ac_func],
+    [_AC_CHECK_FUNC_FN()ac_fn_$1_check_func "$LINENO" ]dnl
+[$ac_func ac_cv_func_$ac_func])
     if eval test \"x\$ac_cv_func_$ac_func\" = xyes; then
       echo "[#]define $ac_item 1" >> confdefs.h
-    fi])])])
+    fi])
+_AC_JOBS_FINISH([fn-*])])])
 
 
 # _AC_REPLACE_FUNC_U(FUNCTION)

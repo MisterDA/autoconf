@@ -3008,6 +3008,155 @@ AC_LINK_IFELSE([AC_LANG_PROGRAM([[$2]], [[$3]])], [$4], [$5])])
 
 
 
+## ---------------------------- ##
+## Running checks in parallel.  ##
+## ---------------------------- ##
+
+
+# _AC_JOBS_INIT
+# -------------
+# Set ac_jobs_makeflags to the MAKEFLAGS with which _AC_JOBS_RUN runs
+# make, or to empty to run the checks one after another: -jCONFIG_JOBS
+# if CONFIG_JOBS is a number greater than 1.
+AC_DEFUN([_AC_JOBS_INIT],
+[ac_jobs_makeflags= ac_jobs=
+ac_val=${CONFIG_JOBS:-1}
+case $ac_val in @%:@(
+  *[[!0-9]]*) ac_val= ;; @%:@(
+  *[[1-9]]*) test "$ac_val" -eq 1 2>/dev/null || ac_jobs=$ac_val ;; @%:@(
+  *) ac_val= ;;
+esac
+test -n "$ac_val" ||
+  AC_MSG_WARN([CONFIG_JOBS='$CONFIG_JOBS' is not a positive integer:]dnl
+[ running checks serially])
+if test -n "$ac_jobs"; then
+  # The parallel checks need file names with two dots and more than
+  # eight characters, which DOS file systems lack.
+  rm -f conftest.f-probe1.c conftest.f-probe2.c
+  if { true >conftest.f-probe1.c; } 2>/dev/null &&
+     test -f conftest.f-probe1.c && test ! -f conftest.f-probe2.c
+  then :; else
+    _AS_ECHO_LOG([no long file names: running checks serially])
+    ac_jobs=
+  fi
+  rm -f conftest.f-probe1.c conftest.f-probe2.c
+fi
+test -z "$ac_jobs" || ac_jobs_makeflags=-j$ac_jobs
+test -n "$ac_jobs_makeflags" ||
+  _AS_ECHO_LOG([running checks serially])
+])
+
+
+# _AC_JOB_CHECK(STEM, MESSAGE, CACHE-ID, COMMAND)
+# -----------------------------------------------
+# In a job of _AC_JOBS_RUN, log "checking MESSAGE", and set ac_res to
+# yes if the shell COMMAND succeeds, or else to no, logging the failed
+# program.  Leave the config.log segment of the check in
+# conftest.STEM.log, and the assignment of CACHE-ID in conftest.STEM.res.
+m4_define([_AC_JOB_CHECK],
+[{
+  _AS_ECHO_LOG([checking $2])
+  AS_IF([$4],
+    [ac_res=yes],
+    [_AC_MSG_LOG_CONFTEST
+    ac_res=no])
+  _AS_ECHO_LOG([result: $ac_res])
+} AS_MESSAGE_LOG_FD>conftest.$1.log
+AS_ECHO(["$3=$ac_res"]) >conftest.$1.res])
+
+
+# _AC_JOBS_RULE(STEM, ASSIGNMENTS)
+# --------------------------------
+# In the RULES of _AC_JOBS_RUN, output the rule that runs the job with
+# the shell variable ASSIGNMENTS, to make conftest.STEM.res.
+m4_define([_AC_JOBS_RULE],
+[AS_ECHO(["all: conftest.$1.res"])
+AS_ECHO(["conftest.$1.res:"])
+AS_ECHO(["	@$2; . ./conftest.job"])])
+
+
+# _AC_JOBS_RUN(JOB, RULES)
+# ------------------------
+# If _AC_JOBS_INIT set ac_jobs_makeflags, run with make the shell code
+# JOB once for each rule that the shell code RULES outputs with
+# _AC_JOBS_RULE.  The jobs get from the environment the variables that
+# ac_compile and ac_link use.  make runs them with $SHELL, which may be
+# zsh, so they first make it behave as the Bourne shell that configure
+# runs in.
+m4_define([_AC_JOBS_RUN],
+[if test -n "$ac_jobs_makeflags"; then
+  cat >conftest.job <<'_ACJOB'
+_AS_BOURNE_COMPATIBLE
+$1
+_ACJOB
+  {
+    AS_ECHO(["SHELL = $SHELL"])
+    AS_ECHO(["all:"])
+    $2
+  } >conftest.mk
+  ac_vars=
+  for ac_var in `AS_ECHO(["$ac_compile $ac_link"]) |
+    sed 's/[[^$]]*\$[[{]]\{0,1\}\([[a-zA-Z_]][[a-zA-Z0-9_]]*\)[[^$]]*/\1 /g'`
+  do
+    case $ac_var in @%:@(
+      [[a-zA-Z_]]*) case $ac_var in @%:@(
+	  *[[!a-zA-Z0-9_]]*) ;; @%:@(
+	  *) ac_vars="$ac_vars $ac_var" ;;
+	esac ;;
+    esac
+  done
+  _AS_ECHO_LOG([running ${MAKE-make} with MAKEFLAGS=$ac_jobs_makeflags])
+  (MAKEFLAGS=$ac_jobs_makeflags as_lineno=$LINENO
+   export MAKEFLAGS as_lineno as_me cross_compiling $ac_vars ac_ext \
+     ac_objext ac_exeext ac_compile ac_link \
+     ac_[]_AC_LANG_ABBREV[]_werror_flag
+   ${MAKE-make} -k -f conftest.mk all) >&AS_MESSAGE_LOG_FD 2>&1
+  rm -f conftest.job conftest.mk
+fi
+ac_logs= ac_nlogs=0[]dnl
+])
+
+
+# _AC_JOBS_REPORT(STEM, MESSAGE, CACHE-ID, IF-NOT-RUN)
+# ----------------------------------------------------
+# If _AC_JOBS_RUN ran the check that _AC_JOB_CHECK left in STEM, set
+# CACHE-ID from its result, report it as the result of checking MESSAGE,
+# and queue its config.log segment.  Otherwise, append the queued
+# segments to config.log, and run IF-NOT-RUN.  The segments are
+# appended in batches, so as not to start a process per check.
+m4_define([_AC_JOBS_REPORT],
+[if test -f conftest.$1.res; then
+      . ./conftest.$1.res
+      eval ac_res=\$$3
+      AS_ECHO(["checking $2... $ac_res"]) >&AS_MESSAGE_FD
+      ac_logs="$ac_logs conftest.$1.log"
+      AS_VAR_ARITH([ac_nlogs], [$ac_nlogs + 1])
+      if test $ac_nlogs = 64; then
+	_AC_JOBS_FLUSH_LOGS
+      fi
+    else
+      _AC_JOBS_FLUSH_LOGS
+      $4
+    fi])
+
+
+# _AC_JOBS_FLUSH_LOGS
+# -------------------
+# Append to config.log the segments that _AC_JOBS_REPORT queued.
+m4_define([_AC_JOBS_FLUSH_LOGS],
+[test -z "$ac_logs" || cat $ac_logs >&AS_MESSAGE_LOG_FD; ac_logs= ac_nlogs=0])
+
+
+# _AC_JOBS_FINISH(PATTERN)
+# ------------------------
+# Append to config.log the segments that _AC_JOBS_REPORT queued, and
+# remove the files of the jobs, which match conftest.PATTERN.
+m4_define([_AC_JOBS_FINISH],
+[_AC_JOBS_FLUSH_LOGS
+test -z "$ac_jobs_makeflags" || rm -f conftest.$1])
+
+
+
 ## ------------------------------- ##
 ## Checking for runtime features.  ##
 ## ------------------------------- ##

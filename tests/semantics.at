@@ -334,6 +334,80 @@ ${LIBOBJDIR}autoconf_nepof$U.o
 AT_CLEANUP
 
 
+# AC_CHECK_FUNCS_ONCE with CONFIG_JOBS
+# ------------------------------------
+# Running the checks in parallel must give the same results and the same
+# output as running them serially, honor the cache, and leave no files.
+AT_SETUP([AC_CHECK_FUNCS_ONCE with CONFIG_JOBS])
+
+AT_CONFIGURE_AC(
+[[AC_CHECK_FUNCS_ONCE([printf autoconf_ftnirp fopen autoconf_nepof])
+AC_CHECK_FUNCS_ONCE([strlen autoconf_nelrts fclose])]])
+AT_CHECK_AUTOCONF
+AT_CHECK_AUTOHEADER([], [
+  HAVE_AUTOCONF_FTNIRP
+  HAVE_AUTOCONF_NELRTS
+  HAVE_AUTOCONF_NEPOF
+  HAVE_FCLOSE
+  HAVE_FOPEN
+  HAVE_PRINTF
+  HAVE_STRLEN
+])
+
+AT_CHECK_CONFIGURE([ac_cv_func_fopen=no], [0], [stdout])
+AT_CHECK([grep '^checking for [[a-z_]]*\.\.\.' stdout], [0], [stdout])
+mv stdout expout
+mv config.h config-serial.h
+
+AT_CHECK([CONFIG_JOBS=3 ./configure $configure_options ac_cv_func_fopen=no],
+  [0], [stdout])
+AT_CAPTURE_FILE([config.log])
+AT_CHECK([grep '^checking for [[a-z_]]*\.\.\.' stdout], [0], [expout])
+AT_CHECK([cmp config-serial.h config.h])
+AT_CHECK_ENV
+AT_CHECK_DEFINES(
+[/* #undef HAVE_AUTOCONF_FTNIRP */
+/* #undef HAVE_AUTOCONF_NELRTS */
+/* #undef HAVE_AUTOCONF_NEPOF */
+#define HAVE_FCLOSE 1
+/* #undef HAVE_FOPEN */
+#define HAVE_PRINTF 1
+#define HAVE_STRLEN 1
+])
+
+# make did run, and config.log has the segments in list order.
+AT_CHECK([grep -c 'conftest\.f-[[0-9]]*\.c' config.log], [0], [ignore])
+AT_CHECK([sed -n '/: checking for printf$/,$ s/^configure:[[0-9]]*: checking for \([[a-z_]]*\)$/\1/p' \
+  config.log], [0],
+[[printf
+autoconf_ftnirp
+fopen
+autoconf_nepof
+strlen
+autoconf_nelrts
+fclose
+]])
+
+# make runs the jobs with CONFIG_SHELL, which may be zsh.
+ac_zsh=`command -v zsh 2>/dev/null`
+if test -n "$ac_zsh" && ("$ac_zsh" -c 'emulate sh') >/dev/null 2>&1; then
+  AT_CHECK([CONFIG_JOBS=3 CONFIG_SHELL=$ac_zsh $ac_zsh ./configure \
+    $configure_options ac_cv_func_fopen=no], [0], [stdout])
+  AT_CHECK([grep '^checking for [[a-z_]]*\.\.\.' stdout], [0], [expout])
+  AT_CHECK([cmp config-serial.h config.h])
+fi
+
+# CONFIG_JOBS must be a positive integer.
+AT_CHECK([CONFIG_JOBS=0 ./configure $configure_options], [0], [ignore],
+  [stderr])
+AT_CHECK([grep 'a positive integer' stderr], [0], [ignore])
+AT_CHECK([grep 'with MAKEFLAGS=' config.log], [1])
+AT_CHECK([CONFIG_JOBS=010 ./configure $configure_options], [0], [ignore])
+AT_CHECK([grep 'with MAKEFLAGS=-j010$' config.log], [0], [ignore])
+
+AT_CLEANUP
+
+
 # AC_CHECK_HEADERS
 # ----------------
 # Check that it performs the correct actions:

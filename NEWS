@@ -10,6 +10,14 @@ GNU Autoconf NEWS - User visible changes.
   This feature was added for internal testing purposes but may be
   generally useful.
 
+*** configure can check functions in parallel.
+  If the environment variable CONFIG_JOBS is a number greater than 1,
+  configure runs the link tests of AC_CHECK_FUNCS_ONCE with
+  "make -jCONFIG_JOBS", where make is $MAKE, or "make".  The results
+  and the output are the same as when the tests run one after
+  another.  This is experimental: some compilers might not cope with
+  concurrent runs in the same directory.
+
 ** Newly obsolete macros
   The following macro has been marked obsolete, though it still works.
 
