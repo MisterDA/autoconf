@@ -142,6 +142,23 @@ m4_define([_AC_CHECK_FUNC_ONCE],
 AC_DEFUN([AC_CHECK_FUNCS_ONCE],
 [m4_map_args_w(m4_validate_w([$1]), [_AC_CHECK_FUNC_ONCE(], [)])])
 
+# _AC_FUNCS_FOREACH(LANG, BODY)
+# -----------------------------
+# Run BODY for each function registered for LANG by AC_CHECK_FUNCS_ONCE,
+# with its name in ac_func, and the name of its HAVE_ macro in ac_item.
+m4_define([_AC_FUNCS_FOREACH],
+[ac_func=
+for ac_item in $ac_func_$1_list
+do
+  if test $ac_func; then
+    $2
+    ac_func=
+  else
+    ac_func=$ac_item
+  fi
+done])
+
+
 # _AC_FUNCS_EXPANSION(LANG)
 # -------------------------
 # One-shot code per language LANG for checking all functions registered by
@@ -151,20 +168,12 @@ AC_DEFUN([AC_CHECK_FUNCS_ONCE],
 # where we don't want to trigger normal AS_VAR_PUSHDEF shell code.
 m4_define([_AC_FUNCS_EXPANSION],
 [m4_ifndef([$0($1)], [m4_define([$0($1)])m4_divert_text([DEFAULTS],
-[ac_func_$1_list=])ac_func=
-for ac_item in $ac_func_$1_list
-do
-  if test $ac_func; then
-    _AC_CHECK_FUNC_FN()ac_fn_$1_check_func "$LINENO" ]dnl
+[ac_func_$1_list=])_AC_FUNCS_FOREACH([$1],
+  [_AC_CHECK_FUNC_FN()ac_fn_$1_check_func "$LINENO" ]dnl
 [$ac_func ac_cv_func_$ac_func
     if eval test \"x\$ac_cv_func_$ac_func\" = xyes; then
       echo "[#]define $ac_item 1" >> confdefs.h
-    fi
-    ac_func=
-  else
-    ac_func=$ac_item
-  fi
-done])])
+    fi])])])
 
 
 # _AC_REPLACE_FUNC_U(FUNCTION)
