@@ -408,6 +408,86 @@ AT_CHECK([grep 'with MAKEFLAGS=-j010$' config.log], [0], [ignore])
 AT_CLEANUP
 
 
+# AC_CHECK_FUNCS_ONCE under a parallel make
+# -----------------------------------------
+# With CONFIG_JOBS=auto, the checks run in parallel, with the job slots
+# of the make that runs configure; by default, they run serially.
+AT_SETUP([AC_CHECK_FUNCS_ONCE under a parallel make])
+
+AT_DATA([probe.mk],
+[[all:
+	+@echo "$$MAKEFLAGS"
+]])
+AT_CHECK([${MAKE-make} -j2 -f probe.mk | grep jobserver || exit 77],
+  [0], [ignore])
+
+AT_CONFIGURE_AC([[AC_CHECK_FUNCS_ONCE([printf autoconf_ftnirp])]])
+AT_CHECK_AUTOCONF
+AT_CHECK_AUTOHEADER([], [HAVE_AUTOCONF_FTNIRP HAVE_PRINTF])
+AT_DATA([Makefile],
+[[all:
+	+./configure $$configure_options
+]])
+AT_CHECK([CONFIG_JOBS=auto configure_options=$configure_options \
+  ${MAKE-make} -j2], [0], [ignore], [ignore])
+AT_CAPTURE_FILE([config.log])
+AT_CHECK([grep 'with MAKEFLAGS=.* --jobserver-' config.log], [0], [ignore])
+AT_CHECK([grep -c 'conftest\.f-[[0-9]]*\.c' config.log], [0], [ignore])
+AT_CHECK_DEFINES(
+[/* #undef HAVE_AUTOCONF_FTNIRP */
+#define HAVE_PRINTF 1
+])
+
+# Without CONFIG_JOBS, or with CONFIG_JOBS=1, the checks are serial.
+AT_CHECK([configure_options=$configure_options ${MAKE-make} -j2],
+  [0], [ignore], [ignore])
+AT_CHECK([grep 'with MAKEFLAGS=' config.log], [1])
+AT_CHECK([CONFIG_JOBS=1 configure_options=$configure_options ${MAKE-make} -j2],
+  [0], [ignore], [ignore])
+AT_CHECK([grep 'with MAKEFLAGS=' config.log], [1])
+
+AT_CLEANUP
+
+
+# AC_CHECK_FUNCS_ONCE with an unusable job server
+# -----------------------------------------------
+# configure does not use a job server that it cannot reach, or whose
+# descriptors it uses itself, and then falls back on CONFIG_JOBS.
+AT_SETUP([AC_CHECK_FUNCS_ONCE with an unusable job server])
+
+AT_CONFIGURE_AC([[AC_CHECK_FUNCS_ONCE([printf autoconf_ftnirp])]])
+AT_CHECK_AUTOCONF
+AT_CHECK_AUTOHEADER([], [HAVE_AUTOCONF_FTNIRP HAVE_PRINTF])
+AT_CAPTURE_FILE([config.log])
+
+AT_CHECK([MAKEFLAGS=' -j4 --jobserver-auth=3,4 --jobserver-auth=-2,-2' \
+  CONFIG_JOBS=3 ./configure $configure_options], [0], [ignore])
+AT_CHECK([grep 'did not pass its job server' config.log], [0], [ignore])
+AT_CHECK([grep 'with MAKEFLAGS=-j3$' config.log], [0], [ignore])
+
+AT_CHECK([MAKEFLAGS=' -j4 --jobserver-auth=5,6' \
+  CONFIG_JOBS=auto ./configure $configure_options], [0], [ignore])
+AT_CHECK([grep 'configure uses the job server descriptors 5,6' config.log], [0], [ignore])
+AT_CHECK([grep 'with MAKEFLAGS=' config.log], [1])
+
+AT_CHECK([MAKEFLAGS=' -j4 --jobserver-auth=8,9' \
+  CONFIG_JOBS=auto ./configure $configure_options 8<&- 9>&-], [0], [ignore])
+AT_CHECK([grep 'cannot reach the job server' config.log], [0], [ignore])
+AT_CHECK([grep 'with MAKEFLAGS=' config.log], [1])
+
+AT_CHECK([MAKEFLAGS=' -j4 --jobserver-auth=fifo:./nofifo' \
+  CONFIG_JOBS=auto ./configure $configure_options], [0], [ignore])
+AT_CHECK([grep 'no job server fifo' config.log], [0], [ignore])
+AT_CHECK([grep 'with MAKEFLAGS=' config.log], [1])
+
+AT_CHECK_DEFINES(
+[/* #undef HAVE_AUTOCONF_FTNIRP */
+#define HAVE_PRINTF 1
+])
+
+AT_CLEANUP
+
+
 # AC_CHECK_HEADERS
 # ----------------
 # Check that it performs the correct actions:

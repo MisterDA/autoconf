@@ -5860,10 +5860,18 @@ experimental: some compilers might not support being run concurrently
 in the same directory, and a check that fails for that reason reports
 the function as missing.
 
-@env{CONFIG_JOBS} unset, empty or 1 checks the functions one after
-another, and so does a value that is not a positive integer.  The
-functions are also checked one after another on file systems without
-long file names.
+If @command{configure} runs under a parallel GNU @command{make} whose
+job server it can reach, it takes the job slots of that @command{make}
+instead, so as not to run more jobs than the user asked for.  This
+needs the @samp{+} prefix on the recipe that runs @command{configure}
+with GNU @command{make} before 4.4, or with its option
+@option{--jobserver-style=pipe}; and the @command{make} that
+@command{configure} runs must be GNU @command{make}, 4.4 or later if
+the parent @command{make} is.  Set @env{CONFIG_JOBS} to @samp{auto} to
+check the functions in parallel only with such a job server, and one
+after another otherwise.  @env{CONFIG_JOBS} unset, empty or 1 checks
+them one after another.  The functions are also checked one after
+another on file systems without long file names.
 @end defmac
 
 @sp 1

@@ -426,6 +426,19 @@ ac_config_libobj_dir=.
 LIB@&t@OBJS=
 cross_compiling=no
 subdirs=
+# Let parallel checks share the job server of a parent make.
+ac_make_jobserver=
+for ac_arg in $MAKEFLAGS
+do
+  case $ac_arg in @%:@(
+    --) break ;; @%:@(
+    -j* | --jobserver-*) ac_make_jobserver="$ac_make_jobserver $ac_arg" ;;
+  esac
+done
+case $ac_make_jobserver in @%:@(
+  *--jobserver-*) ;; @%:@(
+  *) ac_make_jobserver= ;;
+esac
 MFLAGS=
 MAKEFLAGS=
 AC_SUBST([SHELL])dnl
@@ -3013,22 +3026,33 @@ AC_LINK_IFELSE([AC_LANG_PROGRAM([[$2]], [[$3]])], [$4], [$5])])
 ## ---------------------------- ##
 
 
+# _AC_JOBS_DEFAULT
+# ----------------
+# The value of CONFIG_JOBS when it is unset or empty.  With 1, the
+# checks run in parallel only if the user asks for it; with auto,
+# whenever a parent make lends its job slots.
+m4_define([_AC_JOBS_DEFAULT], [1])
+
+
 # _AC_JOBS_INIT
 # -------------
 # Set ac_jobs_makeflags to the MAKEFLAGS with which _AC_JOBS_RUN runs
-# make, or to empty to run the checks one after another: -jCONFIG_JOBS
-# if CONFIG_JOBS is a number greater than 1.
+# make, or to empty to run the checks one after another.
+# If CONFIG_JOBS is auto, or a number greater than 1, take the job
+# slots of the parent make if there is one and configure can use its
+# job server; failing that, run CONFIG_JOBS jobs if it is a number.
 AC_DEFUN([_AC_JOBS_INIT],
 [ac_jobs_makeflags= ac_jobs=
-ac_val=${CONFIG_JOBS:-1}
+ac_val=${CONFIG_JOBS:-_AC_JOBS_DEFAULT}
 case $ac_val in @%:@(
+  auto) ac_jobs=auto ;; @%:@(
   *[[!0-9]]*) ac_val= ;; @%:@(
   *[[1-9]]*) test "$ac_val" -eq 1 2>/dev/null || ac_jobs=$ac_val ;; @%:@(
   *) ac_val= ;;
 esac
 test -n "$ac_val" ||
-  AC_MSG_WARN([CONFIG_JOBS='$CONFIG_JOBS' is not a positive integer:]dnl
-[ running checks serially])
+  AC_MSG_WARN([CONFIG_JOBS='$CONFIG_JOBS' is neither auto nor a positive]dnl
+[ integer: running checks serially])
 if test -n "$ac_jobs"; then
   # The parallel checks need file names with two dots and more than
   # eight characters, which DOS file systems lack.
@@ -3041,7 +3065,74 @@ if test -n "$ac_jobs"; then
   fi
   rm -f conftest.f-probe1.c conftest.f-probe2.c
 fi
-test -z "$ac_jobs" || ac_jobs_makeflags=-j$ac_jobs
+if test -n "$ac_jobs" && test -n "$ac_make_jobserver"; then
+  # The last job server option is the one make uses.
+  ac_jobserver=
+  for ac_arg in $ac_make_jobserver
+  do
+    case $ac_arg in @%:@(
+      --jobserver-auth=* | --jobserver-fds=*) ac_jobserver=$ac_arg ;;
+    esac
+  done
+  ac_jobserver_make=
+  case $ac_jobserver in @%:@(
+    '') ac_jobserver_make= ;; @%:@(
+    *=fifo:*)
+      ac_fifo=`expr "X$ac_jobserver" : 'X[[^:]]*:\(.*\)'`
+      if test -p "$ac_fifo" && test -r "$ac_fifo" && test -w "$ac_fifo"
+      then
+	ac_jobserver_make=4.4
+      else
+	_AS_ECHO_LOG([no job server fifo $ac_fifo])
+      fi ;; @%:@(
+    *=-*)
+      _AS_ECHO_LOG([make did not pass its job server to configure]) ;; @%:@(
+    *=[[0-9]]*,[[0-9]]*)
+      as_save_IFS=$IFS; IFS='=,'
+      set x $ac_jobserver
+      IFS=$as_save_IFS
+      ac_r=$[3] ac_w=$[4]
+      # configure uses some descriptors for itself.
+      case $ac_r,$ac_w in @%:@(
+	*[[!0-9,]]*) ;; @%:@(
+	AS_MESSAGE_LOG_FD,* | AS_MESSAGE_FD,* | AS_ORIGINAL_STDIN_FD,* | \
+	*,AS_MESSAGE_LOG_FD | *,AS_MESSAGE_FD | *,AS_ORIGINAL_STDIN_FD)
+	  _AS_ECHO_LOG([configure uses the job server descriptors]dnl
+[ $ac_r,$ac_w]) ;; @%:@(
+	*)
+	  # A subshell, as some shells abort on descriptors above 9.
+	  if (true <&$ac_r >&$ac_w) 2>/dev/null; then
+	    case $ac_jobserver in @%:@(
+	      --jobserver-fds=*) ac_jobserver_make=3 ;; @%:@(
+	      *) ac_jobserver_make=4.2 ;;
+	    esac
+	  else
+	    _AS_ECHO_LOG([cannot reach the job server descriptors $ac_r,$ac_w])
+	  fi ;;
+      esac ;; @%:@(
+    *) ac_jobserver_make=4.2 ;;
+  esac
+  # Only GNU make, recent enough, understands these options.
+  if test -n "$ac_jobserver_make"; then
+    ac_val=`${MAKE-make} --version 2>/dev/null </dev/null`
+    case $ac_jobserver_make:$ac_val in @%:@(
+      3:"GNU Make "* | \
+      4.2:"GNU Make 4."[[2-9]]* | 4.2:"GNU Make 4."[[1-9]][[0-9]]* | \
+      4.4:"GNU Make 4."[[4-9]]* | 4.4:"GNU Make 4."[[1-9]][[0-9]]* | \
+      *:"GNU Make "[[5-9]]* | *:"GNU Make "[[1-9]][[0-9]]*)
+	ac_jobs_makeflags=$ac_make_jobserver ;; @%:@(
+      *)
+	_AS_ECHO_LOG([${MAKE-make} is not GNU make $ac_jobserver_make or later])
+	;;
+    esac
+  fi
+fi
+if test -z "$ac_jobs_makeflags"; then
+  case $ac_jobs in @%:@(
+    '' | auto) ;; @%:@(
+    *) ac_jobs_makeflags=-j$ac_jobs ;;
+  esac
+fi
 test -n "$ac_jobs_makeflags" ||
   _AS_ECHO_LOG([running checks serially])
 ])

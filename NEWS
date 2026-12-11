@@ -18,6 +18,10 @@ GNU Autoconf NEWS - User visible changes.
   another.  This is experimental: some compilers might not cope with
   concurrent runs in the same directory.
 
+  Under a parallel GNU make whose job server it can reach, configure
+  runs these tests with the job slots of that make instead.  With
+  CONFIG_JOBS=auto, it runs them in parallel only in that case.
+
 ** Newly obsolete macros
   The following macro has been marked obsolete, though it still works.
 
