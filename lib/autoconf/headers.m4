@@ -253,12 +253,14 @@ AC_DEFUN([AC_CHECK_HEADERS_ONCE],
 # -------------------------------
 # Run BODY for each header registered for LANG by AC_CHECK_HEADERS_ONCE,
 # with its name in ac_header, its name as a shell variable suffix in
-# ac_cache, and the name of its HAVE_ macro in ac_item.
+# ac_cache, the name of its HAVE_ macro in ac_item, and its position in
+# the list in ac_n.
 m4_define([_AC_HEADERS_FOREACH],
-[ac_header= ac_cache=
+[ac_header= ac_cache= ac_n=0
 for ac_item in $ac_header_$1_list
 do
   if test $ac_cache; then
+    AS_VAR_ARITH([ac_n], [$ac_n + 1])
     $2
     ac_header= ac_cache=
   elif test $ac_header; then
@@ -269,6 +271,42 @@ do
 done])
 
 
+# _AC_HEADERS_IF_DEFAULT(IF-TRUE)
+# -------------------------------
+# Run IF-TRUE if ac_includes_default may test the HAVE_ macro in ac_item:
+# if it has the name, however it tests it ("#ifdef", "#if", "#if
+# defined"...).  A false match only makes the parallel checks assume
+# that a header is found, and check serially those after it if not.
+m4_define([_AC_HEADERS_IF_DEFAULT],
+[case $ac_includes_default in @%:@(
+  *[[!a-zA-Z0-9_]]$ac_item | *[[!a-zA-Z0-9_]]$ac_item[[!a-zA-Z0-9_]]*) $1 ;;
+esac])
+
+
+# _AC_CHECK_HEADER_JOB
+# --------------------
+# The job of _AC_HEADERS_EXPANSION: compile test the header in ac_header,
+# whose name as a shell variable suffix is in ac_cache, and whose
+# position in the list is in ac_n, with the HAVE_ macros in ac_defs
+# defined.  As for _AC_CHECK_FUNC_JOB, the file names of the job have
+# the position rather than the name.
+m4_define([_AC_CHECK_HEADER_JOB],
+[# Keep the source suffix last, compilers infer the language from it.
+ac_ext=h-$ac_n.$ac_ext
+ac_val=
+for ac_def in $ac_defs
+do
+  ac_val="$ac_val@%:@define $ac_def 1
+"
+done
+AC_LANG_CONFTEST([AC_LANG_SOURCE([[$ac_val$ac_includes_default
+@%:@include <$ac_header>]])])
+_AC_JOB_CHECK([hd-$ac_n], [for $ac_header], [ac_cv_header_$ac_cache],
+  [_AC_COMPILE_TEST([conftest.h-$ac_n])])
+rm -f conftest.$ac_ext conftest.h-$ac_n.$ac_objext conftest.h-$ac_n.err
+])
+
+
 # _AC_HEADERS_EXPANSION(LANG)
 # ---------------------------
 # One-shot code per language LANG for checking all headers registered by
@@ -276,14 +314,45 @@ done])
 # portions of AC_CHECK_HEADER_COMPILE, because although we operate on shell
 # variables, we know they represent literals at that point in time,
 # where we don't want to trigger normal AS_VAR_PUSHDEF shell code.
+#
+# The headers whose result is not cached are checked in parallel if
+# _AC_JOBS_INIT allows it, and then reported in turn.  The others are
+# checked here.  A serial check sees the HAVE_ macros of the headers
+# found before it, which matter to those that ac_includes_default
+# tests; so each job assumes that these headers, if listed before its
+# own, are found.  If one is not, the results of the jobs that follow
+# it are dropped, and these headers are checked here.
+#
+# The jobs do not see the other HAVE_ macros, so a header that tests
+# them, say a header of the package written against config.h, may get
+# another result than serially.  Serial and parallel checks would agree
+# by construction if the serial checks did not see these macros either:
+# check first the headers whose HAVE_ macro ac_includes_default
+# mentions, and then the others, each with only the HAVE_ macros of the
+# first ones, appending the HAVE_ macros of the others to confdefs.h at
+# the end.  But that would change the results of serial checks too, so
+# the serial semantics are kept.
 m4_define([_AC_HEADERS_EXPANSION],
-[m4_ifndef([$0($1)], [m4_define([$0($1)])m4_divert_text([DEFAULTS],
-[ac_header_$1_list=])_AC_HEADERS_FOREACH([$1],
-  [_AC_CHECK_HEADER_COMPILE_FN()ac_fn_$1_check_header_compile "$LINENO" ]dnl
-[$ac_header ac_cv_header_$ac_cache "$ac_includes_default"
+[m4_ifndef([$0($1)], [m4_define([$0($1)])AC_REQUIRE([_AC_JOBS_INIT])]dnl
+[m4_divert_text([DEFAULTS],
+[ac_header_$1_list=])_AC_JOBS_RUN([_AC_CHECK_HEADER_JOB],
+  [ac_defs=
+    _AC_HEADERS_FOREACH([$1],
+      [AS_VAR_SET_IF([ac_cv_header_$ac_cache], [],
+	[_AC_JOBS_RULE([hd-$ac_n], [ac_header=$ac_header ac_cache=$ac_cache]dnl
+[ ac_n=$ac_n ac_defs='$ac_defs'])])
+      _AC_HEADERS_IF_DEFAULT([ac_defs="$ac_defs $ac_item"])])],
+  [ac_includes_default])
+_AC_HEADERS_FOREACH([$1],
+  [_AC_JOBS_REPORT([hd-$ac_n], [for $ac_header], [ac_cv_header_$ac_cache],
+    [_AC_CHECK_HEADER_COMPILE_FN()ac_fn_$1_check_header_compile "$LINENO" ]dnl
+[$ac_header ac_cv_header_$ac_cache "$ac_includes_default"])
     if eval test \"x\$ac_cv_header_$ac_cache\" = xyes; then
       printf '%s\n' "[#]define $ac_item 1" >> confdefs.h
-    fi])])])
+    else
+      _AC_HEADERS_IF_DEFAULT([rm -f conftest.hd-*.res])
+    fi])
+_AC_JOBS_FINISH([hd-*])])])
 
 
 

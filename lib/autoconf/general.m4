@@ -3166,14 +3166,14 @@ AS_ECHO(["conftest.$1.res:"])
 AS_ECHO(["	@$2; . ./conftest.job"])])
 
 
-# _AC_JOBS_RUN(JOB, RULES)
-# ------------------------
+# _AC_JOBS_RUN(JOB, RULES, [VARIABLES])
+# -------------------------------------
 # If _AC_JOBS_INIT set ac_jobs_makeflags, run with make the shell code
 # JOB once for each rule that the shell code RULES outputs with
 # _AC_JOBS_RULE.  The jobs get from the environment the variables that
-# ac_compile and ac_link use.  make runs them with $SHELL, which may be
-# zsh, so they first make it behave as the Bourne shell that configure
-# runs in.
+# ac_compile and ac_link use, and the shell VARIABLES.  make runs them
+# with $SHELL, which may be zsh, so they first make it behave as the
+# Bourne shell that configure runs in.
 m4_define([_AC_JOBS_RUN],
 [if test -n "$ac_jobs_makeflags"; then
   cat >conftest.job <<'_ACJOB'
@@ -3200,7 +3200,7 @@ _ACJOB
   (MAKEFLAGS=$ac_jobs_makeflags as_lineno=$LINENO
    export MAKEFLAGS as_lineno as_me cross_compiling $ac_vars ac_ext \
      ac_objext ac_exeext ac_compile ac_link \
-     ac_[]_AC_LANG_ABBREV[]_werror_flag
+     ac_[]_AC_LANG_ABBREV[]_werror_flag $3
    ${MAKE-make} -k -f conftest.mk all) >&AS_MESSAGE_LOG_FD 2>&1
   rm -f conftest.job conftest.mk
 fi

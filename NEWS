@@ -10,7 +10,7 @@ GNU Autoconf NEWS - User visible changes.
   This feature was added for internal testing purposes but may be
   generally useful.
 
-*** configure can check functions in parallel.
+*** configure can check functions and headers in parallel.
   If the environment variable CONFIG_JOBS is a number greater than 1,
   configure runs the link tests of AC_CHECK_FUNCS_ONCE with
   "make -jCONFIG_JOBS", where make is $MAKE, or "make".  The results
@@ -21,6 +21,9 @@ GNU Autoconf NEWS - User visible changes.
   Under a parallel GNU make whose job server it can reach, configure
   runs these tests with the job slots of that make instead.  With
   CONFIG_JOBS=auto, it runs them in parallel only in that case.
+
+  CONFIG_JOBS also applies to the compile tests of
+  AC_CHECK_HEADERS_ONCE.
 
 ** Newly obsolete macros
   The following macro has been marked obsolete, though it still works.

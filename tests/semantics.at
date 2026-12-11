@@ -598,6 +598,128 @@ AT_CHECK_DEFINES(
 AT_CLEANUP
 
 
+# AC_CHECK_HEADERS_ONCE with CONFIG_JOBS
+# --------------------------------------
+# Running the checks in parallel must give the same results and the same
+# output as running them serially, honor the cache, and leave no files,
+# also when a header that the default includes test is missing.
+AT_SETUP([AC_CHECK_HEADERS_ONCE with CONFIG_JOBS])
+
+AT_DATA([autoconf_io.h],
+[blah blah
+])
+AT_CHECK([mkdir broken && echo '#error broken' >broken/string.h])
+
+AT_CONFIGURE_AC(
+[[AC_CHECK_HEADERS_ONCE([float.h autoconf_io.h limits.h autoconf_noio.h])
+AC_CHECK_HEADERS_ONCE([sys/autoconf_noio.h stddef.h])]])
+AT_CHECK_AUTOCONF
+AT_CHECK_AUTOHEADER([], [
+  HAVE_AUTOCONF_IO_H
+  HAVE_AUTOCONF_NOIO_H
+  HAVE_FLOAT_H
+  HAVE_INTTYPES_H
+  HAVE_LIMITS_H
+  HAVE_STDDEF_H
+  HAVE_STDINT_H
+  HAVE_STDIO_H
+  HAVE_STDLIB_H
+  HAVE_STRINGS_H
+  HAVE_STRING_H
+  HAVE_SYS_AUTOCONF_NOIO_H
+  HAVE_SYS_STAT_H
+  HAVE_SYS_TYPES_H
+  HAVE_UNISTD_H
+  STDC_HEADERS
+])
+
+for cppflags in -I. '-I. -Ibroken'; do
+  AT_CHECK_CONFIGURE([CPPFLAGS="$cppflags" ac_cv_header_limits_h=no],
+    [0], [stdout])
+  AT_CHECK([grep '^checking for [[a-z_/]]*\.h\.\.\.' stdout], [0], [stdout])
+  mv stdout expout
+  mv config.h config-serial.h
+
+  AT_CHECK([CONFIG_JOBS=3 ./configure $configure_options CPPFLAGS="$cppflags" \
+    ac_cv_header_limits_h=no], [0], [stdout])
+  AT_CHECK([grep '^checking for [[a-z_/]]*\.h\.\.\.' stdout], [0], [expout])
+  AT_CHECK([cmp config-serial.h config.h])
+  AT_CHECK_ENV
+  AT_CHECK([grep -c 'conftest\.h-[[0-9]]*\.c' config.log], [0], [ignore])
+
+  # make runs the jobs with CONFIG_SHELL, which may be zsh.
+  ac_zsh=`command -v zsh 2>/dev/null`
+  if test -n "$ac_zsh" && ("$ac_zsh" -c 'emulate sh') >/dev/null 2>&1; then
+    AT_CHECK([CONFIG_JOBS=3 CONFIG_SHELL=$ac_zsh $ac_zsh ./configure \
+      $configure_options CPPFLAGS="$cppflags" ac_cv_header_limits_h=no],
+      [0], [stdout])
+    AT_CHECK([grep '^checking for [[a-z_/]]*\.h\.\.\.' stdout], [0],
+      [expout])
+    AT_CHECK([cmp config-serial.h config.h])
+  fi
+done
+AT_CAPTURE_FILE([config.log])
+AT_CHECK_DEFINES(
+[/* #undef HAVE_AUTOCONF_IO_H */
+/* #undef HAVE_AUTOCONF_NOIO_H */
+#define HAVE_FLOAT_H 1
+/* #undef HAVE_LIMITS_H */
+#define HAVE_STDDEF_H 1
+/* #undef HAVE_SYS_AUTOCONF_NOIO_H */
+])
+AT_CHECK([grep '^#define HAVE_STRING_H' config.h], [1])
+AT_CHECK([grep '^#define HAVE_UNISTD_H' config.h], [0], [ignore])
+
+AT_CLEANUP
+
+
+# AC_CHECK_HEADERS_ONCE with CONFIG_JOBS and extended default includes
+# --------------------------------------------------------------------
+# Before the first header check, a project may add to ac_includes_default
+# includes that depend on the headers found, whatever the spelling of the
+# test.  The parallel checks must see these too.
+AT_SETUP([AC_CHECK_HEADERS_ONCE with CONFIG_JOBS and extended default includes])
+
+AT_DATA([autoconf_foo.h],
+[[typedef int autoconf_foo_t;
+]])
+AT_DATA([autoconf_bar.h],
+[[typedef int autoconf_bar_t;
+]])
+AT_DATA([autoconf_needs.h],
+[[autoconf_foo_t autoconf_foo;
+autoconf_bar_t autoconf_bar;
+]])
+
+AT_CONFIGURE_AC(
+[[ac_includes_default="$ac_includes_default
+#if HAVE_AUTOCONF_FOO_H
+# include <autoconf_foo.h>
+#endif
+#if defined(HAVE_AUTOCONF_BAR_H)
+# include <autoconf_bar.h>
+#endif"
+AC_CHECK_HEADERS_ONCE([autoconf_foo.h autoconf_bar.h autoconf_needs.h])]])
+AT_CHECK_AUTOCONF
+AT_CHECK_AUTOHEADER([], [ignore])
+
+AT_CHECK_CONFIGURE([CPPFLAGS=-I.])
+AT_CHECK_DEFINES(
+[#define HAVE_AUTOCONF_BAR_H 1
+#define HAVE_AUTOCONF_FOO_H 1
+#define HAVE_AUTOCONF_NEEDS_H 1
+])
+mv config.h config-serial.h
+
+AT_CHECK([CONFIG_JOBS=3 ./configure $configure_options CPPFLAGS=-I.],
+  [0], [ignore])
+AT_CAPTURE_FILE([config.log])
+AT_CHECK([grep -c 'conftest\.h-[[0-9]]*\.c' config.log], [0], [ignore])
+AT_CHECK([cmp config-serial.h config.h])
+
+AT_CLEANUP
+
+
 # AC_CHECK_MEMBER
 # ---------------
 # Check that it performs the correct actions.

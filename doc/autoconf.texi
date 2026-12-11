@@ -6472,6 +6472,20 @@ pass, early during the @command{configure} run.  The checks cannot be
 conditionalized, you cannot specify an @var{action-if-found} or
 @var{action-if-not-found}, and @code{AC_INCLUDES_DEFAULT} is always used
 for the prerequisites.
+
+@evindex CONFIG_JOBS
+The environment variable @env{CONFIG_JOBS} lets @command{configure}
+check in parallel the headers whose result is not cached, as for
+@code{AC_CHECK_FUNCS_ONCE} (@pxref{Generic Functions}).  A serial check
+sees the @code{HAVE_@var{header-file}} definitions of the headers found
+before it, and some of them change what @code{AC_INCLUDES_DEFAULT}
+includes; so a parallel check assumes that the headers that
+@code{AC_INCLUDES_DEFAULT} tests and that are listed before its own are
+found.  If one of them is not, the headers listed after it are checked
+again, one after another, so the results are the same.
+Other @code{HAVE_@var{header-file}} definitions are not seen by a
+parallel check, so a header that tests them, as a header of the package
+itself might, can get a different result than in a serial check.
 @end defmac
 
 In previous versions of Autoconf, these macros merely checked whether
