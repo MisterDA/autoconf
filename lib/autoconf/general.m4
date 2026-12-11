@@ -2855,16 +2855,26 @@ AC_DEFUN([AC_EGREP_HEADER],
 ## Examining syntax.  ##
 ## ------------------ ##
 
+# _AC_COMPILE_TEST([STEM = conftest])
+# -----------------------------------
+# A shell command that runs and logs $ac_compile, and succeeds if this
+# produced the object file STEM.$ac_objext without complaint.  STEM is
+# also the stem of the files where stderr is saved, as in
+# _AC_RUN_LOG_STDERR.
+m4_define([_AC_COMPILE_TEST],
+[_AC_DO_STDERR($ac_compile, [$1]) && {
+	 test -z "$ac_[]_AC_LANG_ABBREV[]_werror_flag" ||
+	 test ! -s m4_default([$1], [conftest]).err
+       } && test -s m4_default([$1], [conftest]).$ac_objext])
+
+
 # _AC_COMPILE_IFELSE_BODY
 # -----------------------
 # Shell function body for _AC_COMPILE_IFELSE.
 m4_define([_AC_COMPILE_IFELSE_BODY],
 [  AS_LINENO_PUSH([$[]1])
   rm -f conftest.$ac_objext conftest.beam
-  AS_IF([_AC_DO_STDERR($ac_compile) && {
-	 test -z "$ac_[]_AC_LANG_ABBREV[]_werror_flag" ||
-	 test ! -s conftest.err
-       } && test -s conftest.$ac_objext],
+  AS_IF([_AC_COMPILE_TEST],
       [ac_retval=0],
       [_AC_MSG_LOG_CONFTEST
 	ac_retval=1])
